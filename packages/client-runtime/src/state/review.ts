@@ -17,6 +17,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcStreamCommand,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -198,10 +199,14 @@ export function createReviewEnvironmentAtoms<R, E>(
       tag: WS_METHODS.reviewGetBranchCommits,
       staleTimeMs: 5_000,
     }),
-    commitGraph: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:review:commit-graph",
-      tag: WS_METHODS.reviewGetCommitGraph,
-      staleTimeMs: 5_000,
+    /** Runs until its signal aborts or the host stops; every event matters, so none are conflated. */
+    openGitGraph: createEnvironmentRpcStreamCommand(runtime, {
+      label: "environment-data:review:open-git-graph",
+      tag: WS_METHODS.gitGraphOpen,
+    }),
+    sendToGitGraph: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:send-to-git-graph",
+      tag: WS_METHODS.gitGraphSend,
     }),
     diffPreview,
     /**

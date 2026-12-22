@@ -4931,7 +4931,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddGitGraph={
             isServerThread &&
             knownIsGitRepo === true &&
-            serverConfig?.environment.capabilities.commitGraph === true
+            serverConfig?.environment.capabilities.gitGraph === true
               ? addGitGraphSurfaceStable
               : undefined
           }

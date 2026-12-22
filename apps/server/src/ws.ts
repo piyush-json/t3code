@@ -283,6 +283,7 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
+import * as GitGraphService from "./gitGraph/GitGraphService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
@@ -3417,6 +3418,7 @@ const layerWsRpc = (
         const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
         const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
         const review = yield* ReviewService.ReviewService;
+        const gitGraph = yield* GitGraphService.GitGraphService;
         const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
         const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
         const previewManager = yield* PreviewManager.PreviewManager;
@@ -4955,7 +4957,8 @@ const layerWsRpc = (
               .initRepository(input)
               .pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
           [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
-          [WS_METHODS.reviewGetCommitGraph]: (input) => review.getCommitGraph(input),
+          [WS_METHODS.gitGraphOpen]: (input) => gitGraph.open(input),
+          [WS_METHODS.gitGraphSend]: (input) => gitGraph.send(input),
           [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
           [WS_METHODS.previewOpen]: (input) => previewManager.open(input),
           [WS_METHODS.previewResize]: (input) => previewManager.resize(input),

@@ -281,7 +281,7 @@ export const make = Effect.gen(function* () {
       threadPullRequests: true,
       threadPullRequestWatch: true,
       pullRequestStackActions: true,
-      commitGraph: true,
+      gitGraph: true,
       threadPullRequestLinking: true,
       serverResolvedCommandContext: true,
       threadStop: true,

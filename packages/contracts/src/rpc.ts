@@ -175,8 +175,6 @@ import {
   VcsInitInput,
   VcsListRefsInput,
   VcsListRefsResult,
-  VcsCommitGraphInput,
-  VcsCommitGraphResult,
   GitManagerServiceError,
   GitPreparePullRequestThreadInput,
   GitPreparePullRequestThreadResult,
@@ -192,6 +190,7 @@ import {
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
+import { GitGraphHostEvent, GitGraphOpenInput, GitGraphSendInput } from "./gitGraph.ts";
 import {
   ReviewBranchCommitsInput,
   ReviewBranchCommitsResult,
@@ -613,7 +612,8 @@ export const WS_METHODS = {
   gitPreparePullRequestThread: "git.preparePullRequestThread",
 
   reviewGetBranchCommits: "review.getBranchCommits",
-  reviewGetCommitGraph: "review.getCommitGraph",
+  gitGraphOpen: "gitGraph.open",
+  gitGraphSend: "gitGraph.send",
   reviewGetDiffPreview: "review.getDiffPreview",
   reviewGetDiffFileContents: "review.getDiffFileContents",
 
@@ -2170,10 +2170,16 @@ const WsReviewGetBranchCommitsRpc = Rpc.make(WS_METHODS.reviewGetBranchCommits, 
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
-const WsReviewGetCommitGraphRpc = Rpc.make(WS_METHODS.reviewGetCommitGraph, {
-  payload: VcsCommitGraphInput,
-  success: VcsCommitGraphResult,
+const WsGitGraphOpenRpc = Rpc.make(WS_METHODS.gitGraphOpen, {
+  payload: GitGraphOpenInput,
+  success: GitGraphHostEvent,
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsGitGraphSendRpc = Rpc.make(WS_METHODS.gitGraphSend, {
+  payload: GitGraphSendInput,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
 });
 
 const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
@@ -3001,7 +3007,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsSwitchRefRpc,
   WsVcsInitRpc,
   WsReviewGetBranchCommitsRpc,
-  WsReviewGetCommitGraphRpc,
+  WsGitGraphOpenRpc,
+  WsGitGraphSendRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,
   WsTerminalOpenRpc,

@@ -1,221 +1,298 @@
-import type { ScopedThreadRef, VcsGraphCommit } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { CopyIcon } from "lucide-react";
+import type { GitGraphClientMessage, GitGraphHostEvent, ScopedThreadRef } from "@t3tools/contracts";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { T, useGT } from "gt-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { commitCopyTarget, copyActiveReference } from "~/lib/copyThreadReference";
+import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { useRenderedAppearance } from "~/hooks/useTheme";
+import { randomUUID } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { useProject, useQuietThreadShell, useServerConfigs } from "~/state/entities";
-import { useFilesystemReadAccess } from "~/state/filesystem";
-import { useEnvironmentQuery } from "~/state/query";
 import { reviewEnvironment } from "~/state/review";
-import { Button, InlineButton } from "../ui/button";
-import { RefreshIcon } from "../ui/refresh-icon";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { layoutGitGraph } from "./gitGraphLayout";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { useThreadTerminalActions } from "../terminal/useThreadTerminalActions";
+import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
+import { GitGraphFileView, type GitGraphFile } from "./GitGraphFileView";
+import { GitGraphPrompt, type GitGraphPromptRequest } from "./GitGraphPrompt";
+import { gitGraphDocument, isGitGraphFrameMessage } from "./gitGraphDocument";
+import { readGitGraphTheme } from "./gitGraphTheme";
 
-const ROW_H = 28;
-const MID_Y = ROW_H / 2;
-const LANE_W = 14;
-const LANE_COLORS = [
-  "light-dark(#2a78d6, #3987e5)",
-  "light-dark(#eb6834, #d95926)",
-  "light-dark(#0aa672, #199e70)",
-  "light-dark(#9c6903, #c98500)",
-  "light-dark(#da6f98, #d55181)",
-  "light-dark(#6250d6, #9085e9)",
-] as const;
+const RECONNECT_DELAY_MS = 2_000;
+const SPLIT_DIFF_MIN_WIDTH = 900;
 
-const laneX = (lane: number) => LANE_W / 2 + lane * LANE_W;
-const laneColor = (lane: number) => LANE_COLORS[lane % LANE_COLORS.length]!;
+/** What the extension would keep in VS Code's webview state; survives closing the tab. */
+const viewStates = new Map<string, unknown>();
 
-function GitGraphMessage(props: { title: string; onRetry?: () => void }) {
+const isServerFailure = (error: unknown): error is Error =>
+  error instanceof Error &&
+  "_tag" in error &&
+  typeof error._tag === "string" &&
+  /^(?:Git|Vcs|EnvironmentAuthorization)/.test(error._tag);
+
+type GraphStatus =
+  | { readonly kind: "loading"; readonly installing: boolean }
+  | { readonly kind: "ready" }
+  | { readonly kind: "failed"; readonly detail: string };
+
+function GitGraphView(props: { threadRef: ScopedThreadRef; cwd: string }) {
+  const { cwd, threadRef } = props;
+  const { environmentId } = threadRef;
+  const stateKey = `${environmentId}:${cwd}`;
+  const gt = useGT();
+  const appearance = useRenderedAppearance();
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const sessionRef = useRef<string | null>(null);
+  const [document_, setDocument] = useState<string | null>(null);
+  const [status, setStatus] = useState<GraphStatus>({ kind: "loading", installing: false });
+  const [attempt, setAttempt] = useState(0);
+  const [file, setFile] = useState<GitGraphFile | null>(null);
+  const [fileOpensWide, setFileOpensWide] = useState(false);
+  const [prompts, setPrompts] = useState<ReadonlyArray<GitGraphPromptRequest>>([]);
+  const openGraph = useAtomCommand(reviewEnvironment.openGitGraph, { reportFailure: false });
+  const sendToGraph = useAtomCommand(reviewEnvironment.sendToGitGraph, { reportFailure: false });
+  const terminal = useThreadTerminalActions(threadRef);
+
+  const send = (message: GitGraphClientMessage) => {
+    const sessionId = sessionRef.current;
+    if (sessionId !== null) void sendToGraph({ environmentId, input: { sessionId, message } });
+  };
+
+  const openTerminal = async (location: string, command: string | null) => {
+    const launched = terminal.launchTerminal({
+      place: (terminalId) => useRightPanelStore.getState().openTerminal(threadRef, terminalId),
+      location: { cwd: location, worktreePath: null },
+    });
+    if (!launched) {
+      toastManager.add({ type: "error", title: gt`Could not open a terminal` });
+      return;
+    }
+    const opened = await launched.result;
+    if (opened._tag === "Success" && command !== null) {
+      await terminal.writeToTerminal(launched.terminalId, `${command}\r`);
+    }
+  };
+
+  const openExternal = (url: string) => {
+    if (!/^(?:https?|mailto):/.test(url)) return;
+    void readLocalApi()?.shell.openExternal(url);
+  };
+
+  const receive = useEffectEvent((event: GitGraphHostEvent) => {
+    switch (event.type) {
+      case "installing":
+        setStatus({ kind: "loading", installing: true });
+        return;
+      case "failed":
+        setStatus({ kind: "failed", detail: event.detail });
+        return;
+      case "html":
+        setDocument(
+          gitGraphDocument(event.html, viewStates.get(stateKey), readGitGraphTheme(appearance)),
+        );
+        setStatus({ kind: "ready" });
+        return;
+      case "message":
+        // The sandboxed page has an opaque origin, which only "*" can address.
+        frameRef.current?.contentWindow?.postMessage(event.message, "*");
+        return;
+      case "notice":
+        toastManager.add({
+          type: event.level,
+          title: gt`Git graph`,
+          description: event.text,
+        });
+        return;
+      case "copy":
+        void writeTextToClipboard(event.text).catch((error: unknown) =>
+          toastManager.add({ type: "error", title: String(error) }),
+        );
+        return;
+      case "openExternal":
+        openExternal(event.url);
+        return;
+      case "openFile":
+        useRightPanelStore.getState().openFile(threadRef, event.path);
+        return;
+      case "openChanges":
+        useRightPanelStore.getState().open(threadRef, "diff");
+        return;
+      case "terminal":
+        void openTerminal(event.cwd, event.command);
+        return;
+      case "document":
+      case "diff":
+        setFileOpensWide((frameRef.current?.clientWidth ?? 0) >= SPLIT_DIFF_MIN_WIDTH);
+        setFile(event);
+        return;
+      case "prompt":
+        setPrompts((current) => [...current, event]);
+        return;
+    }
+  });
+
+  const run = useEffectEvent((sessionId: string, signal: AbortSignal) =>
+    openGraph(
+      {
+        environmentId,
+        input: {
+          input: { cwd, sessionId },
+          onEvent: (event) => {
+            if (!signal.aborted) receive(event);
+          },
+        },
+      },
+      { signal },
+    ),
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds the extension process open until unmount.
+  useEffect(() => {
+    const controller = new AbortController();
+    const sessionId = `${attempt}-${randomUUID()}`;
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+    sessionRef.current = sessionId;
+    void run(sessionId, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setPrompts([]);
+      if (result._tag === "Failure") {
+        const error = squashAtomCommandFailure(result);
+        if (isServerFailure(error)) {
+          setStatus({
+            kind: "failed",
+            detail: "detail" in error && error.detail ? String(error.detail) : error.message,
+          });
+          return;
+        }
+        // The connection dropped. The page keeps showing its last graph until the next session.
+        reconnect = setTimeout(() => setAttempt((current) => current + 1), RECONNECT_DELAY_MS);
+      }
+    });
+    return () => {
+      controller.abort();
+      clearTimeout(reconnect);
+      if (sessionRef.current === sessionId) sessionRef.current = null;
+    };
+  }, [attempt]);
+
+  const receiveFrameMessage = useEffectEvent((event: MessageEvent<unknown>) => {
+    if (event.source !== frameRef.current?.contentWindow || !isGitGraphFrameMessage(event.data)) {
+      return;
+    }
+    switch (event.data.t3GitGraph) {
+      case "message":
+        send({ type: "webview", message: event.data.message });
+        return;
+      case "state":
+        viewStates.set(stateKey, event.data.state);
+        return;
+      case "link":
+        openExternal(event.data.url);
+        return;
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Listens to the sandboxed page.
+  useEffect(() => {
+    const listener = (event: MessageEvent<unknown>) => receiveFrameMessage(event);
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, []);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps the sandboxed page's colors in step with the app.
+  useEffect(() => {
+    const update = () =>
+      frameRef.current?.contentWindow?.postMessage(
+        { t3GitGraphTheme: readGitGraphTheme(appearance) },
+        "*",
+      );
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme-id"],
+    });
+    return () => observer.disconnect();
+  }, [appearance]);
+
+  const prompt = prompts[0];
   return (
-    <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground">
-      <p role="status" className="break-words">
-        {props.title}
-      </p>
-      {props.onRetry ? (
-        <Button size="sm" variant="outline" onClick={props.onRetry}>
-          <T>Try again</T>
-        </Button>
+    <div className="relative flex h-full min-h-0 flex-col">
+      {status.kind === "ready" && document_ !== null ? (
+        <iframe
+          ref={frameRef}
+          title={gt`Git graph`}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          srcDoc={document_}
+          className="min-h-0 w-full flex-1 border-0"
+        />
+      ) : (
+        <div
+          role="status"
+          className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground"
+        >
+          {status.kind === "failed" ? (
+            <>
+              <p className="wrap-anywhere">{status.detail}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setStatus({ kind: "loading", installing: false });
+                  setAttempt(attempt + 1);
+                }}
+              >
+                <T>Try again</T>
+              </Button>
+            </>
+          ) : status.kind === "loading" && status.installing ? (
+            <T>Downloading Git Graph from Open VSX…</T>
+          ) : (
+            <T>Loading</T>
+          )}
+        </div>
+      )}
+      {file !== null ? (
+        <GitGraphFileView
+          key={`${file.path}:${file.title}`}
+          file={file}
+          wide={fileOpensWide}
+          onClose={() => {
+            setFile(null);
+            frameRef.current?.focus();
+          }}
+        />
+      ) : null}
+      {prompt ? (
+        <GitGraphPrompt
+          key={prompt.id}
+          request={prompt}
+          onAnswer={(value) => {
+            setPrompts((current) => current.slice(1));
+            send({ type: "promptAnswer", id: prompt.id, value });
+          }}
+        />
       ) : null}
     </div>
   );
 }
 
-function GitGraphRows({ commits }: { commits: ReadonlyArray<VcsGraphCommit> }) {
-  const gt = useGT();
-  const messages = useMessages();
-  const copyLabel = messages(msg("Copy commit SHA"));
-  const { rows, maxLanes } = layoutGitGraph(commits);
-  const width = maxLanes * LANE_W;
-  return (
-    <ol className="min-h-0 flex-1 overflow-auto overscroll-contain py-1 text-xs">
-      {rows.map(({ commit, lane, passing, incoming, outgoing }) => {
-        const shortSha = commit.sha.slice(0, 7);
-        const refs = commit.refs.join(", ");
-        const parents = commit.parents.map((sha) => sha.slice(0, 7)).join(", ");
-        const parentLabel = parents ? gt`Parent commits: ${{ parents }}` : null;
-        return (
-          <SharedTooltipTrigger
-            key={commit.sha}
-            render={
-              <li className="group flex items-center gap-2 px-2 [content-visibility:auto] [contain-intrinsic-block-size:28px] focus-within:bg-accent/50 hover:bg-accent/50" />
-            }
-            label={
-              <div className="max-h-48 space-y-1 overflow-auto wrap-anywhere">
-                <p>{commit.subject}</p>
-                {refs ? <p className="font-mono">{refs}</p> : null}
-                <p className="font-mono">{commit.sha}</p>
-                {parentLabel ? <p>{parentLabel}</p> : null}
-              </div>
-            }
-          >
-            <svg
-              width={width}
-              height={ROW_H}
-              viewBox={`0 0 ${width} ${ROW_H}`}
-              preserveAspectRatio="none"
-              fill="none"
-              strokeWidth={1.5}
-              aria-hidden="true"
-              className="max-w-[35%] shrink-0 [&_path]:[vector-effect:non-scaling-stroke]"
-            >
-              {passing.map((l) => (
-                <path key={`p${l}`} d={`M${laneX(l)} 0V${ROW_H}`} stroke={laneColor(l)} />
-              ))}
-              {incoming && !outgoing.includes(lane) ? (
-                <path d={`M${laneX(lane)} 0V${MID_Y}`} stroke={laneColor(lane)} />
-              ) : null}
-              {outgoing.map((l) => (
-                <path
-                  key={`o${l}`}
-                  d={`M${laneX(lane)} ${incoming && l === lane ? 0 : MID_Y}L${laneX(l)} ${ROW_H}`}
-                  stroke={laneColor(l)}
-                />
-              ))}
-              {outgoing.length === 0 && commit.parents.length > 0 ? (
-                <path
-                  d={`M${laneX(lane)} ${MID_Y}V${ROW_H}`}
-                  stroke={laneColor(lane)}
-                  strokeDasharray="2 2"
-                />
-              ) : null}
-              <circle
-                cx={laneX(lane)}
-                cy={MID_Y}
-                r={3.5}
-                stroke={laneColor(lane)}
-                fill={commit.parents.length > 1 ? "var(--background)" : laneColor(lane)}
-              />
-            </svg>
-            <span className="flex min-w-0 flex-1 items-center gap-2">
-              {refs ? (
-                <span className="flex min-w-0 max-w-1/2 items-center gap-1 rounded-sm border border-border bg-muted/50 px-1 font-mono text-2xs">
-                  <span className="truncate">{commit.refs[0]}</span>
-                  {commit.refs.length > 1 ? (
-                    <span className="shrink-0 text-muted-foreground">
-                      +{commit.refs.length - 1}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-              <span className="min-w-0 flex-1 truncate" dir="auto">
-                {commit.subject}
-              </span>
-            </span>
-            <InlineButton
-              tone="muted"
-              aria-label={`${copyLabel}: ${shortSha}`}
-              aria-description={[commit.subject, refs, parentLabel].filter(Boolean).join(" · ")}
-              onClick={() =>
-                void copyActiveReference(commitCopyTarget(commit.sha, messages), {
-                  notifySuccess: true,
-                })
-              }
-            >
-              <CopyIcon
-                aria-hidden
-                className="size-3 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-              />
-              <code>{shortSha}</code>
-            </InlineButton>
-          </SharedTooltipTrigger>
-        );
-      })}
-    </ol>
-  );
-}
-
 export default function GitGraphPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
-  const messages = useMessages();
   const config = useServerConfigs().get(threadRef.environmentId);
-  const supported = config?.environment.capabilities.commitGraph === true;
   const thread = useQuietThreadShell(threadRef);
   const project = useProject(
     thread ? { environmentId: threadRef.environmentId, projectId: thread.projectId } : null,
   );
   const cwd = thread?.worktreePath ?? project?.workspaceRoot ?? null;
-  const fileAccess = useFilesystemReadAccess(threadRef.environmentId, messages);
-  const graph = useEnvironmentQuery(
-    supported && cwd !== null && fileAccess.canReadFiles
-      ? reviewEnvironment.commitGraph({ environmentId: threadRef.environmentId, input: { cwd } })
-      : null,
-    messages,
-  );
-
-  if (config !== undefined && !supported) {
+  if (config !== undefined && config.environment.capabilities.gitGraph !== true) {
     return (
-      <GitGraphMessage
-        title={gt`Update this environment's T3 Code server to view the Git graph.`}
-      />
+      <p className="p-4 text-center text-sm text-muted-foreground">
+        {gt`Update this environment's T3 Code server to view the Git graph.`}
+      </p>
     );
   }
-  if (!fileAccess.canReadFiles && !fileAccess.isPending) {
-    return (
-      <GitGraphMessage title={fileAccess.error ?? gt`This connection cannot read host files.`} />
-    );
-  }
-  const data = graph.data;
-  if (!data?.commits.length) {
-    if (graph.isPending || (!data && !graph.error)) return <GitGraphMessage title={gt`Loading`} />;
-    return (
-      <GitGraphMessage
-        title={graph.error ?? (data?.isRepo ? gt`No commits yet` : gt`Not a Git repository`)}
-        onRetry={graph.refresh}
-      />
-    );
-  }
-
-  const count = data.commits.length;
-  const refreshLabel = graph.isPending ? gt`Refreshing…` : gt`Refresh`;
-  return (
-    <div className="flex h-full min-h-0 flex-col" aria-busy={graph.isPending}>
-      <header className="flex items-center justify-between gap-2 border-b border-border px-2 py-1 text-xs text-muted-foreground">
-        <span role="status" className="min-w-0 wrap-anywhere">
-          {graph.error ?? (
-            <>
-              <T>Commits</T> · {count}
-              {data.truncated ? "+" : null}
-            </>
-          )}
-        </span>
-        <SharedTooltipTrigger
-          label={refreshLabel}
-          render={
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={refreshLabel}
-              disabled={graph.isPending}
-              onClick={graph.refresh}
-            />
-          }
-        >
-          <RefreshIcon refreshing={graph.isPending} />
-        </SharedTooltipTrigger>
-      </header>
-      <GitGraphRows commits={data.commits} />
-    </div>
-  );
+  if (config === undefined || cwd === null) return null;
+  return <GitGraphView key={cwd} threadRef={threadRef} cwd={cwd} />;
 }

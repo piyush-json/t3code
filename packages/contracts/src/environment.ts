@@ -169,8 +169,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadPullRequests: Schema.optionalKey(Schema.Boolean),
   threadPullRequestWatch: Schema.optionalKey(Schema.Boolean),
   pullRequestStackActions: Schema.optionalKey(Schema.Boolean),
-  /** Server answers review.getCommitGraph; clients hide the Git graph view where it is absent. */
-  commitGraph: Schema.optionalKey(Schema.Boolean),
+  /** Server runs the Git Graph extension; clients hide the Git graph view where it is absent. */
+  gitGraph: Schema.optionalKey(Schema.Boolean),
   serverSelfUpdate: Schema.optionalKey(ServerSelfUpdateCapability),
   /** Server answers server.getNpmRelease using its configured npm registry. */
   npmReleaseLookup: Schema.optionalKey(Schema.Boolean),

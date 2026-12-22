@@ -45,6 +45,8 @@ import {
   request,
   requestGuarded,
   RpcPermissionGuard,
+  runStreamGuarded,
+  type EnvironmentStreamCommandRpcTag,
   subscribe,
 } from "../rpc/client.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -1219,4 +1221,32 @@ export function createEnvironmentRpcCommand<
     requiredScopes: permissions.requiredScopes,
     permissionAtom: permissions.permissionAtom,
   };
+}
+
+/** Runs a stream until it ends or the call's signal aborts, handing over every event in order. */
+export function createEnvironmentRpcStreamCommand<
+  R,
+  ER,
+  TTag extends EnvironmentStreamCommandRpcTag,
+>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
+  options: { readonly label: string; readonly tag: TTag },
+) {
+  return createEnvironmentCommand(runtime, {
+    label: options.label,
+    execute: (
+      call: {
+        readonly input: EnvironmentRpcInput<TTag>;
+        readonly onEvent: (event: EnvironmentRpcStreamValue<TTag>) => void;
+      },
+      registry,
+    ) =>
+      runStreamGuarded(options.tag, call.input).pipe(
+        Stream.runForEach((event) => Effect.sync(() => call.onEvent(event))),
+        Effect.provideService(RpcPermissionGuard, {
+          authorize: (id, method, payload) =>
+            createCommandPermissions(runtime, method).authorize(registry, id, payload),
+        }),
+      ),
+  });
 }

@@ -82,6 +82,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.workspaceApproveLayoutCommands]: AuthTerminalOperateScope,
   [WS_METHODS.vcsCreateRef]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsSwitchRef]: AuthSourceControlWriteScope,
+  // The extension can commit, reset and push, and reads any file at any revision.
+  [WS_METHODS.gitGraphOpen]: AuthSourceControlWriteScope,
+  [WS_METHODS.gitGraphSend]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsInit]: AuthSourceControlWriteScope,
 
   // Starts an agent session on this environment that can read its logs and database.
