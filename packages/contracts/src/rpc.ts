@@ -250,6 +250,24 @@ import {
   ThreadIssueKey,
 } from "./issue.ts";
 import {
+  GitHubActionsJobLog,
+  GitHubActionsJobsPage,
+  GitHubActionsListJobsInput,
+  GitHubActionsListRunsInput,
+  GitHubActionsError,
+  GitHubActionsReadJobLogInput,
+  GitHubActionsRunsPage,
+  GitHubActionsListWorkflowsInput,
+  GitHubActionsListArtifactsInput,
+  GitHubActionsReadWorkflowInput,
+  GitHubActionsReadRunInput,
+  GitHubActionsRun,
+  GitHubActionsControlRunInput,
+  GitHubActionsWorkflows,
+  GitHubActionsArtifacts,
+  GitHubActionsWorkflowGraph,
+} from "./githubActions.ts";
+import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
@@ -772,6 +790,16 @@ export const WS_METHODS = {
   pullRequestsRequestReviewers: "pullRequests.requestReviewers",
   pullRequestsLabelCandidates: "pullRequests.labelCandidates",
   pullRequestsSetLabels: "pullRequests.setLabels",
+
+  // GitHub Actions methods
+  githubActionsListRuns: "githubActions.listRuns",
+  githubActionsReadRun: "githubActions.readRun",
+  githubActionsListJobs: "githubActions.listJobs",
+  githubActionsReadJobLog: "githubActions.readJobLog",
+  githubActionsListWorkflows: "githubActions.listWorkflows",
+  githubActionsListArtifacts: "githubActions.listArtifacts",
+  githubActionsReadWorkflow: "githubActions.readWorkflow",
+  githubActionsControlRun: "githubActions.controlRun",
 
   // Issue tracking methods
   issuesList: "issues.list",
@@ -1611,6 +1639,55 @@ const WsPullRequestsSetLabelsRpc = Rpc.make(WS_METHODS.pullRequestsSetLabels, {
   payload: PullRequestLabelChangeInput,
   success: Schema.Void,
   error: PullRequestRpcError,
+});
+
+const GitHubActionsRpcError = Schema.Union([GitHubActionsError, EnvironmentAuthorizationError]);
+
+const WsGitHubActionsListRunsRpc = Rpc.make(WS_METHODS.githubActionsListRuns, {
+  payload: GitHubActionsListRunsInput,
+  success: GitHubActionsRunsPage,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsReadRunRpc = Rpc.make(WS_METHODS.githubActionsReadRun, {
+  payload: GitHubActionsReadRunInput,
+  success: GitHubActionsRun,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsListJobsRpc = Rpc.make(WS_METHODS.githubActionsListJobs, {
+  payload: GitHubActionsListJobsInput,
+  success: GitHubActionsJobsPage,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsReadJobLogRpc = Rpc.make(WS_METHODS.githubActionsReadJobLog, {
+  payload: GitHubActionsReadJobLogInput,
+  success: GitHubActionsJobLog,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsListWorkflowsRpc = Rpc.make(WS_METHODS.githubActionsListWorkflows, {
+  payload: GitHubActionsListWorkflowsInput,
+  success: GitHubActionsWorkflows,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsListArtifactsRpc = Rpc.make(WS_METHODS.githubActionsListArtifacts, {
+  payload: GitHubActionsListArtifactsInput,
+  success: GitHubActionsArtifacts,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsReadWorkflowRpc = Rpc.make(WS_METHODS.githubActionsReadWorkflow, {
+  payload: GitHubActionsReadWorkflowInput,
+  success: GitHubActionsWorkflowGraph,
+  error: GitHubActionsRpcError,
+});
+
+const WsGitHubActionsControlRunRpc = Rpc.make(WS_METHODS.githubActionsControlRun, {
+  payload: GitHubActionsControlRunInput,
+  error: GitHubActionsRpcError,
 });
 
 const IssueRpcError = Schema.Union([
@@ -2786,6 +2863,14 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
+  WsGitHubActionsListRunsRpc,
+  WsGitHubActionsReadRunRpc,
+  WsGitHubActionsListJobsRpc,
+  WsGitHubActionsReadJobLogRpc,
+  WsGitHubActionsListWorkflowsRpc,
+  WsGitHubActionsListArtifactsRpc,
+  WsGitHubActionsReadWorkflowRpc,
+  WsGitHubActionsControlRunRpc,
   WsIssuesListRpc,
   WsIssuesSummariesRpc,
   WsIssuesDetailRpc,

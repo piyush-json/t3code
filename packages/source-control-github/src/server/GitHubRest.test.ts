@@ -14,14 +14,16 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 import { ChildProcessSpawner } from "effect/process";
-import { VcsProcessTimeoutError } from "@t3tools/contracts";
+import { GITHUB_ACTIONS_LOG_MAX_CHARS, VcsProcessTimeoutError } from "@t3tools/contracts";
 import { HttpClient, HttpClientResponse, HttpClientRequest } from "effect/http";
 import { GraphQLClient } from "effect/graphql";
 
 import * as GitHubRest from "./GitHubRest.ts";
+import * as GitHubActions from "./githubActions.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubQuota from "./GitHubQuota.ts";
@@ -110,6 +112,264 @@ describe("environmentToken", () => {
       }),
     ).toBe("ghe");
     expect(GitHubCredentials.environmentToken("git.acme.internal", { GH_TOKEN: "gh" })).toBeNull();
+  });
+});
+
+describe("GitHub Actions reads", () => {
+  const target = { host: "github.com", repository: "octo/repo" };
+
+  it.effect("reads completed and queued runs with repository filters and pagination", () => {
+    const run = {
+      id: 40,
+      run_number: 8,
+      run_attempt: 2,
+      name: "CI",
+      head_branch: "feature/CI",
+      head_sha: "abc1234",
+      status: "completed",
+      conclusion: "failure",
+      created_at: "2026-10-05T12:00:00Z",
+      run_started_at: "2026-10-05T12:01:00Z",
+      updated_at: "2026-10-05T12:05:00Z",
+      display_title: "Cache the build",
+      event: "pull_request",
+      actor: { login: "octocat", avatar_url: "https://avatars.example/1" },
+      triggering_actor: { login: "hubot", avatar_url: "" },
+      workflow_id: 5,
+      path: ".github/workflows/ci.yml",
+      html_url: "https://github.com/octo/repo/actions/runs/40",
+      pull_requests: [{ number: 7 }],
+    };
+    const { layer, requests } = harness(() =>
+      json(
+        { workflow_runs: [run, { ...run, id: 41, status: "queued", conclusion: null }] },
+        {
+          headers: {
+            link: '<https://api.github.com/repos/octo/repo/actions/runs?page=3>; rel="next"',
+          },
+        },
+      ),
+    );
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const page = yield* actions.listRuns({
+        ...target,
+        branch: "feature/CI",
+        status: "failure",
+        page: 2,
+      });
+      expect(requests[0]?.url).toBe(
+        "https://api.github.com/repos/octo/repo/actions/runs?per_page=25&page=2&branch=feature%2FCI&status=failure",
+      );
+      expect(page).toMatchObject({
+        nextPage: 3,
+        runs: [
+          {
+            id: 40,
+            attempt: 2,
+            status: "completed",
+            conclusion: "failure",
+            pullRequests: [7],
+            title: "Cache the build",
+            actor: { login: "hubot", avatarUrl: null },
+            workflowPath: ".github/workflows/ci.yml",
+          },
+          { id: 41, attempt: 2, status: "queued", conclusion: null },
+        ],
+      });
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reads jobs for the requested attempt and keeps queued job details nullable", () => {
+    const { layer, requests } = harness(() =>
+      json({
+        jobs: [
+          {
+            id: 49,
+            name: "Build",
+            status: "queued",
+            conclusion: null,
+            started_at: null,
+            completed_at: null,
+            html_url: null,
+          },
+        ],
+      }),
+    );
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const page = yield* actions.listJobs({ ...target, runId: 40, attempt: 2 });
+      expect(requests[0]?.url).toBe(
+        "https://api.github.com/repos/octo/repo/actions/runs/40/attempts/2/jobs?per_page=100&page=1",
+      );
+      expect(page).toEqual({
+        nextPage: null,
+        jobs: [
+          {
+            id: 49,
+            name: "Build",
+            status: "queued",
+            conclusion: null,
+            startedAt: null,
+            completedAt: null,
+            steps: [],
+            url: null,
+          },
+        ],
+      });
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reads the jobs a run's workflow file declares at its commit", () => {
+    const { layer, requests } = harness(
+      () =>
+        new Response(`
+name: CI
+on: push
+jobs:
+  build: { runs-on: ubuntu-latest }
+  test:
+    name: Test \${{ matrix.os }}
+    needs: build
+  release:
+    needs: [build, test]
+`),
+    );
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const file = { ...target, path: ".github/workflows/ci.yml", commit: "abc" };
+      expect(yield* actions.readWorkflow(file)).toEqual({
+        jobs: [
+          { id: "build", name: null, needs: [] },
+          { id: "test", name: "Test ${{ matrix.os }}", needs: ["build"] },
+          { id: "release", name: null, needs: ["build", "test"] },
+        ],
+      });
+      expect(requests.map(({ url }) => url)).toEqual([
+        "https://api.github.com/repos/octo/repo/contents/.github/workflows/ci.yml?ref=abc",
+      ]);
+      // A run GitHub starts itself has no file to read.
+      expect(
+        yield* actions.readWorkflow({ ...file, path: "dynamic/pages/pages-build-deployment" }),
+      ).toEqual({ jobs: null });
+      expect(requests).toHaveLength(1);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("has no workflow graph when the file is gone or is not a workflow", () => {
+    const answers = [new Response("{}", { status: 404 }), new Response("jobs: [\n")];
+    const { layer } = harness(() => answers.shift()!);
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const file = { ...target, path: ".github/workflows/ci.yml", commit: "abc" };
+      expect(yield* actions.readWorkflow(file)).toEqual({ jobs: null });
+      expect(yield* actions.readWorkflow(file)).toEqual({ jobs: null });
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("runs failed jobs again and says when GitHub refuses", () => {
+    const answers = [
+      new Response("{}", { status: 201 }),
+      json({ message: "This workflow is already running" }, { status: 403 }),
+    ];
+    const { layer, requests } = harness(() => answers.shift()!);
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      yield* actions.controlRun({ ...target, runId: 40, action: "rerun-failed" });
+      expect(requests[0]?.method).toBe("POST");
+      expect(requests[0]?.url).toBe(
+        "https://api.github.com/repos/octo/repo/actions/runs/40/rerun-failed-jobs",
+      );
+      const refused = yield* Effect.flip(
+        actions.controlRun({ ...target, runId: 40, action: "cancel" }),
+      );
+      expect(refused.reason).toBe("refused");
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("returns a bounded, plain-text excerpt of a job log by repository and job ID", () => {
+    const lines = Array.from({ length: 30_000 }, (_, index) => `line ${index + 1}`);
+    const stamped = lines.map((line) => `2026-12-02T10:00:00.1234567Z ${line}`);
+    const { layer, requests } = harness(
+      () => new Response([...stamped, "\u001b[31mTest failed\u001b[0m"].join("\r\n") + "\r\n"),
+    );
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const result = yield* actions.readJobLog({ ...target, jobId: 49 });
+      expect(requests[0]?.url).toBe("https://api.github.com/repos/octo/repo/actions/jobs/49/logs");
+      expect(result.excerpt).toBe("tail");
+      expect(result.text.length).toBeLessThanOrEqual(GITHUB_ACTIONS_LOG_MAX_CHARS);
+      const kept = result.text.split("\n");
+      expect(kept).toEqual([...lines.slice(1 - kept.length), "Test failed"]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect.each([false, true])("distinguishes EOF from overflow (overflow: %s)", (overflow) => {
+    const maxBytes = 16 * 1024 * 1024;
+    const prefix = new Uint8Array(maxBytes);
+    prefix.fill(0x61);
+    const ending = new TextEncoder().encode("\nLast retained line\n");
+    prefix.set(ending, maxBytes - ending.length);
+    let pulls = 0;
+    let cancelled = false;
+    const { layer } = harness(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull: (controller) => {
+                pulls++;
+                if (pulls === 1) controller.enqueue(prefix);
+                else if (!overflow) controller.close();
+                else if (pulls === 2) controller.enqueue(new Uint8Array([0x62]));
+                else controller.error(new Error("The over-limit response was still being read"));
+              },
+              cancel: () => {
+                cancelled = true;
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+        ),
+    );
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const result = yield* actions.readJobLog({ ...target, jobId: 49 });
+      expect(result.excerpt).toBe(overflow ? "download-limit" : "tail");
+      expect(result.text.endsWith("\nLast retained line")).toBe(true);
+      expect(pulls).toBe(2);
+      expect(cancelled).toBe(overflow);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reports an unavailable job log separately from an empty log", () => {
+    const { layer } = harness(() => json({ message: "Not Found" }, { status: 404 }));
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const error = yield* Effect.flip(actions.readJobLog({ ...target, jobId: 49 }));
+      expect(error).toMatchObject({ _tag: "GitHubActionsError", reason: "log-unavailable" });
+      expect(error.cause).toBeInstanceOf(GitHubRequestPolicy.GitHubApiNotFoundError);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reports a repository denied by GitHub separately from an empty result", () => {
+    const { layer } = harness(() => json({ message: "Not Found" }, { status: 404 }));
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const error = yield* Effect.flip(actions.listRuns(target));
+      expect(error).toMatchObject({ _tag: "GitHubActionsError", reason: "access" });
+      expect(error.cause).toBeInstanceOf(GitHubRequestPolicy.GitHubApiNotFoundError);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("keeps the schema error when GitHub returns a malformed runs page", () => {
+    const { layer } = harness(() => json({ workflow_runs: "unexpected" }));
+    return Effect.gen(function* () {
+      const actions = yield* GitHubActions.make;
+      const error = yield* Effect.flip(actions.listRuns(target));
+      expect(error.reason).toBe("request");
+      expect(Schema.isSchemaError(error.cause)).toBe(true);
+    }).pipe(Effect.provide(layer));
   });
 });
 

@@ -322,6 +322,7 @@
   "c3ebf54d06929c29": [["label"], " desativado"],
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Issues",
+  "03b1e2d8671e785d": "Actions",
   "883cb1fd1467ce6f": "Uso",
   "a4656c0da1840e7b": [
     "Usar ",
@@ -6729,6 +6730,7 @@
   "5e80a98bcdfca4b7": "Abrir pasta do WSL",
   "62b66356b58cb841": "Abrir pull requests",
   "6e63446be265174c": "Abrir issues",
+  "c5905a307db8b755": "Open GitHub Actions",
   "c239ef746faef305": "Usar o T3 Code em outro app (MCP)",
   "c4a57796810f295b": "Abrir workflows",
   "cb786d50180baabf": "Abrir uso",
@@ -7024,8 +7026,16 @@
   ],
   "73b91be7be458d59": "Grafo do Git",
   "2b17b1f497cf2a61": "Atualize o servidor do T3 Code deste ambiente para ver o grafo do Git.",
-  "1f6b6c5e9ca7fdc7": "Ainda não há commits",
-  "a90c82ace5f2afa2": ["Commits pais: ", ["parents"]],
+  "14123f096e79737f": "Downloading Git Graph from Open VSX…",
+  "97adda4c2a748675": "Loading",
+  "2230386f50e008aa": "Queued",
+  "e6c9bc01a23a4ac7": "GitHub skipped this job.",
+  "b52654789c8045d6": "GitHub shares the log when this job ends.",
+  "71d6121bb18dbfc6": "Job log",
+  "e928bd1e98409a90": "Loading job log",
+  "652d4a6690b60fc0": "Job log",
+  "ffcdc8571e43586a": "Job log, last lines",
+  "71911f231e1dc9ea": "Job log, cut off at the size limit",
   "cb6401c0e520f909": "Commits",
   "edde0b7e8a04b15b": "Carregando commits...",
   "847e680908469878": "Nenhum commit neste branch.",
@@ -8438,7 +8448,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitação de alteração", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitação de alteração",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8447,7 +8461,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitações de alteração", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitações de alteração",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9249,6 +9267,13 @@
   "8911e168161fd65e": "O estado do WSL do desktop não está disponível.",
   "540fd44cfe628730": "Falha ao carregar o estado do WSL.",
   "857a246a038cdef7": "O projeto não apareceu no app para desktop.",
+  "75800a72387451e0": "GitHub Actions is unavailable for this project.",
+  "b869479218b68d54": "Sign in to GitHub on this environment, then refresh.",
+  "418de7ffa0353cdb": "GitHub could not provide access to these Actions results. Check repository access and Actions permissions.",
+  "fdc53534dc6d2e96": "GitHub's API rate limit was reached. Try again later.",
+  "45adc9c3a8f0d99d": "GitHub Actions could not be loaded. Try again.",
+  "c682de6612f5b8ed": "GitHub returned no log for this job. It may have expired or be unavailable to this account.",
+  "137942fd5b08ccc6": "GitHub refused this. The run may have changed, be too old to run again, or need more access.",
   "408c27891222a45e": [["organization"], " desativou os dados de uso do produto."],
   "004b2b37fbbf025e": ["Gerenciado por ", ["organization"], "."],
   "32fc030f2962f0cf": "Conecte-se a este servidor para verificar as versões.",
@@ -12781,6 +12806,9 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
+  "aee20054d93fdf53": "Unified diff",
+  "d5d53ce29efb9bbd": "Split diff",
+  "5faa9174b6966bc1": "Could not open a terminal",
   "d498e8e9a32fe62b": "Não foi possível acessar o servidor.",
   "0f6d03b1323bca27": "Algo deu errado. Tente novamente.",
   "7227c80299491e90": "Enviada",
@@ -12959,6 +12987,13 @@
   "952ef13679903db1": "Nada corresponde a isso.",
   "50d0eefcbc70f840": "Nenhuma issue com esses filtros.",
   "c9cae7bac5f42342": "Carregar mais",
+  "f748af483c325452": "No GitHub repositories",
+  "6d809cbb484dfc22": "Add a project whose remote is on GitHub to see its workflow runs.",
+  "413993f15a1a2a97": "No loaded run matches that",
+  "aa9d4ef6ced397af": "No runs under these filters",
+  "cf85027b5be48747": "Actions",
+  "fd0a7c2b18ce228b": "Not started",
+  "4a9fcd4a456ad1d0": "Workflow graph",
   "54f59582f641cbaf": "Issues",
   "5e187b57c02408b8": "Issues atribuídas a mim",
   "d10b9053652c352a": "App",
@@ -13671,7 +13706,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quer mesclar em ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quer mesclar em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Não foi possível salvar o acesso dos mantenedores",
   "0132728080519974": [
     "Falha ao copiar o link ",
@@ -13844,6 +13889,36 @@
   ],
   "8ee720af9d54a762": "Prévia indisponível",
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
+  "3c0134632fe28be2": ["Open run ", ["number"], " on GitHub"],
+  "3cb5c742f80ff059": "Refresh run",
+  "c6f8a1f9a900d84a": ["attempt ", ["number"]],
+  "c5c03cdfffe2fcea": "Run tabs",
+  "053a654c458b99a4": "Jobs",
+  "967b77dd4b550da7": "Artifacts",
+  "0b5e232f32895502": [["passing"], " of ", ["total"], " passing"],
+  "d16cb88c5f57c832": "Could not load jobs",
+  "24d613a3086c9226": "This run has no artifacts",
+  "5cfb1ec5139f4a9e": [
+    "running for",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "af507babbd4df52e": [
+    "took",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "23a4a0d27065990c": "No job has started yet.",
+  "e1b2da6b4eb6be10": "This run started no jobs.",
+  "ad1b454bf78b711d": "Showing the first 100 jobs. Open the run on GitHub for the rest.",
+  "d6aea0c65ecc78f6": "All statuses",
+  "2a0442e8bf9ca8e6": "Running",
   "8a1f9bbe21d7c3c8": "Anterior",
   "5eb8c8980296dbfb": "Próximo",
   "c317fa79a76d4963": "Código-fonte",
@@ -15330,7 +15405,14 @@
   "90084d8fffa782d8": "Vinculado por você",
   "d7ed527e069220cf": "Criado a partir desta thread",
   "8f6d43742110dd63": "Vinculado pelo agente",
-  "a3d03da7c8b9912e": ["vinculado", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculado",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
   "3d6039f3e56f6448": "Aguardando o estado do host",
@@ -15363,10 +15445,24 @@
   "5f029a6440de2840": "Itens vinculados indisponíveis",
   "f4c3f09d10b451b3": "O ambiente da thread não está disponível.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculado"], "other": [["count"], " vinculados"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculado"],
+        "other": [["count"], " vinculados"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " aberto"], "other": [["count"], " abertos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aberto"],
+        "other": [["count"], " abertos"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Acompanhando: o agente é ativado quando as verificações terminam, alguém comenta ou o branch entra em conflito",
   "15a560968264b0ed": "Abrir",
@@ -15473,6 +15569,10 @@
   "d967b0104ee266d8": "Tem conflitos",
   "00fa39796ba143d1": "Em execução",
   "9ebfbb25fac124f7": "Aguardando ação",
+  "b937c500e5bbda2d": "Passed",
+  "419b35e33eec0a4b": "Failed",
+  "02ae6ef1c4ed24d5": "Cancelled",
+  "d2c93282574bbc29": "Running",
   "15a10219aff982fb": "Passou",
   "3453c4f772b5e8e7": "Falhou",
   "3c49349959e8c1d3": "Cancelada",
@@ -16059,7 +16159,16 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
   "4105164e21ea3baf": "Monitor de energia do host",
@@ -18752,6 +18861,11 @@
   "579a261154e2db62": "Copiar URL do MCP",
   "4a1e6124e121d54f": "Copiar ID de rastreamento",
   "ffd3cdd328e21c9d": "Copiar",
+  "4aecd3ebf2eb4f14": "Send to agent",
+  "9f2349a7780c71b3": "This job wrote no log.",
+  "9c24e5b0d31ce7b0": "Loading job log…",
+  "f187e7ece3474f87": "Could not re-run the jobs",
+  "6247c934e8b4bcf7": "Could not re-run the failed jobs",
   "8693499e957364d1": "Obter mais túneis",
   "903d91cbbe864b52": "Nenhum ambiente remoto salvo",
   "b7ea7dfbb8ca647c": "Do",
@@ -19838,6 +19952,9 @@
   ],
   "14c0cbf099871015": "Em",
   "449d7c48b8113f6a": "Hoje",
+  "481c4287ed5320ed": "Yesterday",
+  "2c8b20c082782022": "Earlier",
+  "908cd8cff4191067": "Could not load this run",
   "e5ff1b8fe8ba62ee": "Opções de todos os menus de adiar, da mais próxima para a mais distante. Dias da semana significam o próximo depois de hoje.",
   "afdaed9cb0f89a4b": "Redefinir as opções de adiamento para o padrão",
   "66a753ad66627601": "Já passou hoje",
@@ -22508,6 +22625,20 @@
   "d3f471b112c784d1": "Filtrar perguntas",
   "7a14fd27fb7d2023": "Workflow",
   "1f234f546c8cb9d5": "Todos os workflows",
+  "041487c4d0050d7a": "GitHub Actions unavailable",
+  "f7d039fe9e644c12": "Update this environment's T3 Code server to browse GitHub Actions.",
+  "807b50d2211ac7b2": "Could not load runs",
+  "ddb532e4fad4e853": "Actions breadcrumb",
+  "1519dcd526ea2606": "Search runs",
+  "1c953ffea3db4200": "Search runs, branches or people",
+  "ba0fa25616159a3b": "Filter by status",
+  "7d218929d6b15f14": "Status",
+  "5b07848f3893c8eb": "Filter by workflow",
+  "ff36d72a9d28ace8": "Workflow",
+  "3e856c7815b1b0d0": "Filter by repository",
+  "67b01046b7f4f7c3": "Refresh runs",
+  "f299f44b785e5853": "Workflow run",
+  "f874af79680a68c1": "Close run",
   "1678039af0cea7ea": "Tipo de pergunta",
   "543a3951db444a35": "Todos os tipos",
   "a38e1ea592180dcf": "Ordem",
@@ -22704,6 +22835,12 @@
     "? Os agentes param e a execução não pode ser retomada."
   ],
   "74f297a7ce3240b7": "Não foi possível cancelar a execução",
+  "3d326f02c1bd6b0a": ["Cancel ", ["name"], " on GitHub?"],
+  "300e35e04a2d40d7": ["Re-run every job of ", ["name"], " on GitHub?"],
+  "46f6249e394ded76": ["Re-run the failed jobs of ", ["name"], " on GitHub?"],
+  "9b5df864942c7460": "Cancel run",
+  "834074ed2a9ea2e0": "Re-run all jobs",
+  "6c94d4079f69fc1d": "Re-run failed jobs",
   "99703b94c6899d04": "Concluída",
   "68bbd009a6d1b2d9": "Parada",
   "e7306bac986e531e": "Pulada",
@@ -23740,8 +23877,21 @@
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "c626556267b04869": "O ditado não foi enviado. Proteja ou remova as chaves do rascunho original e envie novamente.",
@@ -23765,11 +23915,21 @@
     " nas configurações de Controle de versão."
   ],
   "a21254b9f28477f8": ["Conta do ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Padrão (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Padrão (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Padrão",
   "9074ac3bf0bf490a": [
     "Este login não está mais conectado, então ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa a conta padrão."
   ],
   "4e1b110c75783939": "Remover substituição",

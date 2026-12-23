@@ -68,6 +68,7 @@ import {
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
+  CirclePlayIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -2072,6 +2073,23 @@ function OpenCommandPaletteDialog(props: {
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
+      },
+    });
+  }
+
+  if (
+    environments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.githubActions === true,
+    )
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:github-actions",
+      searchTerms: ["actions", "github", "ci", "workflow", "runs", "jobs", "build"],
+      title: gt`Open GitHub Actions`,
+      icon: <CirclePlayIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/actions" });
       },
     });
   }

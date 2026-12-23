@@ -107,6 +107,15 @@ Open **Issues** from the sidebar utility row or **Open issues** in the command p
 - **Link to threads**: Click **Link to this thread** on an issue beside a thread (or let agents call `link_issue`) to track it in **Linked items**.
 - Remote issue writes require the `source-control:write` scope.
 
+## GitHub Actions
+
+Open **Actions** from the sidebar utility row or **Open GitHub Actions** in the command palette to follow workflow runs across every project on GitHub.
+
+- **Find runs**: Unfinished runs come first. Filter by status, workflow, or repository; search covers the runs already loaded.
+- **Inspect a run**: The workflow graph shows which jobs wait for which, read from the workflow file at the run's commit. Click a job in it to open its steps and log. GitHub shares a job's log only once the job ends.
+- **Fix a failure**: **Send to agent** on a failed job opens a draft with the failure and the log lines around it.
+- **Re-run or cancel**: Both ask first, and need the `source-control:write` scope and write access to the repository.
+
 ## Troubleshooting
 
 - **Not authenticated**: Run the host's CLI login on the server and click **Rescan** (for Bitbucket/tokens, verify Settings or server env vars).

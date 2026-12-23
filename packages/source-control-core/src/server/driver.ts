@@ -1,4 +1,20 @@
 import type {
+  GitHubActionsArtifacts,
+  GitHubActionsControlRunInput,
+  GitHubActionsJobLog,
+  GitHubActionsReadRunInput,
+  GitHubActionsRun,
+  GitHubActionsListArtifactsInput,
+  GitHubActionsListWorkflowsInput,
+  GitHubActionsReadWorkflowInput,
+  GitHubActionsWorkflowGraph,
+  GitHubActionsWorkflows,
+  GitHubActionsJobsPage,
+  GitHubActionsListJobsInput,
+  GitHubActionsListRunsInput,
+  GitHubActionsError,
+  GitHubActionsReadJobLogInput,
+  GitHubActionsRunsPage,
   SourceControlAppAccess,
   SourceControlProviderKind,
   SourceControlSignInError,
@@ -51,6 +67,8 @@ export interface SourceControlSignIn {
   ) => Effect.Effect<SourceControlAppAccess["status"]>;
 }
 
+type GitHubActionsRepository = { readonly host: string; readonly repository: string };
+
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];
   readonly discovery: SourceControlProviderDiscoverySpec;
@@ -58,6 +76,40 @@ export interface SourceControlDriverInstance {
   readonly pullRequests: PullRequestProviderApi | null;
   /** Absent for a host whose issues this build cannot read. */
   readonly issues?: IssueTrackerApi;
+  readonly githubActions?: {
+    readonly listRuns: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsListRunsInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsRunsPage, GitHubActionsError>;
+    readonly readRun: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsReadRunInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsRun, GitHubActionsError>;
+    readonly listJobs: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsListJobsInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsJobsPage, GitHubActionsError>;
+    readonly readJobLog: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsReadJobLogInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsJobLog, GitHubActionsError>;
+    readonly listWorkflows: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsListWorkflowsInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsWorkflows, GitHubActionsError>;
+    readonly listArtifacts: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsListArtifactsInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsArtifacts, GitHubActionsError>;
+    readonly readWorkflow: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsReadWorkflowInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<GitHubActionsWorkflowGraph, GitHubActionsError>;
+    readonly controlRun: (
+      input: GitHubActionsRepository &
+        Omit<GitHubActionsControlRunInput, "projectId" | "repositoryKey">,
+    ) => Effect.Effect<void, GitHubActionsError>;
+  };
   /**
    * Fetches media the definition's `mediaUrl` claimed, with the credential the host serves it
    * to. Null when the fetch went nowhere a response could come from, such as a redirect loop.

@@ -69,6 +69,7 @@ import {
   type OrchestrationV2Command,
   type GitActionProgressEvent,
   type GitManagerServiceError,
+  GitHubActionsError,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
   type MessageId,
@@ -316,6 +317,7 @@ import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
+import * as GitHubActionsService from "./sourceControl/GitHubActionsService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
@@ -3385,6 +3387,7 @@ const layerWsRpc = (
         const guestShares = yield* GuestShareService.GuestShareService;
         const pullRequests = yield* PullRequestService.PullRequestService;
         const issues = yield* IssueService.IssueService;
+        const githubActions = yield* GitHubActionsService.GitHubActionsService;
         const threadIssues = yield* ThreadIssueService.ThreadIssueService;
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
@@ -3617,7 +3620,27 @@ const layerWsRpc = (
           return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
         });
 
+        // Provider and decoding failures can carry response details, so only expose the reason.
+        const githubActionsRpcError = ({ reason }: GitHubActionsError) =>
+          new GitHubActionsError({ reason });
+
         const handlers = RemainingWsRpcGroup.of({
+          [WS_METHODS.githubActionsListRuns]: (input) =>
+            githubActions.listRuns(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsReadRun]: (input) =>
+            githubActions.readRun(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsListJobs]: (input) =>
+            githubActions.listJobs(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsReadJobLog]: (input) =>
+            githubActions.readJobLog(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsListWorkflows]: (input) =>
+            githubActions.listWorkflows(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsListArtifacts]: (input) =>
+            githubActions.listArtifacts(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsReadWorkflow]: (input) =>
+            githubActions.readWorkflow(input).pipe(Effect.mapError(githubActionsRpcError)),
+          [WS_METHODS.githubActionsControlRun]: (input) =>
+            githubActions.controlRun(input).pipe(Effect.mapError(githubActionsRpcError)),
           [WS_METHODS.issuesList]: (input) => issues.list(input),
           [WS_METHODS.issuesSummaries]: (input) => issues.summaries(input),
           [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -5184,6 +5207,7 @@ export const layer = Layer.unwrap(
     const npmRelease = yield* NpmRelease.NpmRelease;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const issues = yield* IssueService.IssueService;
+    const githubActions = yield* GitHubActionsService.GitHubActionsService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
@@ -5226,6 +5250,9 @@ export const layer = Layer.unwrap(
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
+              Layer.provide(
+                Layer.succeed(GitHubActionsService.GitHubActionsService, githubActions),
+              ),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
